@@ -17,7 +17,7 @@ public sealed class Main : BaseMod
         ModId,
         "Restart Day - Soft Opening",
         "Cannizzo",
-        "1.0.0",
+        "1.1.0",
         ">=1.5.0",
         Assembly.GetExecutingAssembly())
     {
@@ -65,15 +65,17 @@ public sealed class RestartDayController : GameSystemBase, IModSystem
 [HarmonyPatch(typeof(MainMenu), "Setup")]
 internal static class AddRestartButtonPatch
 {
-    private static void Prefix(MainMenu __instance)
+    private static void Postfix(MainMenu __instance)
     {
-        if (GameInfo.CurrentScene != SceneType.Kitchen || GameInfo.IsPreparationTime ||
-            (int)Session.NetworkedPlayState == 3)
+        if (GameInfo.CurrentScene != SceneType.Kitchen || (int)Session.NetworkedPlayState == 3)
             return;
 
         MethodInfo addSubmenu = __instance.GetType().GetMethod(
             "AddSubmenuButton",
-            BindingFlags.Instance | BindingFlags.NonPublic);
+            BindingFlags.Instance | BindingFlags.NonPublic,
+            null,
+            new[] { typeof(string), typeof(Type), typeof(bool) },
+            null);
         if (addSubmenu == null)
         {
             Debug.LogError("[Restart Day - Soft Opening] Could not add the restart button to the pause menu.");
@@ -81,17 +83,17 @@ internal static class AddRestartButtonPatch
         }
 
         addSubmenu.Invoke(__instance, new object[] { "Restart Day", typeof(RestartDayConfirmationMenu), false });
+        __instance.ModuleList.RefreshFocus();
     }
 }
 
 [HarmonyPatch(typeof(PlayerPauseView), "SetupMenus")]
 internal static class RegisterRestartMenuPatch
 {
-    private static void Prefix(PlayerPauseView __instance)
+    private static void Postfix(PlayerPauseView __instance)
     {
-        Type type = __instance.GetType();
-        FieldInfo moduleListField = type.GetField("ModuleList", BindingFlags.Instance | BindingFlags.NonPublic);
-        MethodInfo addMenu = type.GetMethod("AddMenu", BindingFlags.Instance | BindingFlags.NonPublic);
+        FieldInfo moduleListField = FindField(__instance.GetType(), "ModuleList");
+        MethodInfo addMenu = FindMethod(__instance.GetType(), "AddMenu");
         ModuleList moduleList = moduleListField?.GetValue(__instance) as ModuleList;
         if (moduleList == null || addMenu == null)
         {
@@ -105,6 +107,32 @@ internal static class RegisterRestartMenuPatch
             new RestartDayConfirmationMenu(__instance.ButtonContainer, moduleList)
         });
     }
+
+    private static FieldInfo FindField(Type type, string name)
+    {
+        while (type != null)
+        {
+            FieldInfo field = type.GetField(name,
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+            if (field != null)
+                return field;
+            type = type.BaseType;
+        }
+        return null;
+    }
+
+    private static MethodInfo FindMethod(Type type, string name)
+    {
+        while (type != null)
+        {
+            MethodInfo method = type.GetMethod(name,
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+            if (method != null)
+                return method;
+            type = type.BaseType;
+        }
+        return null;
+    }
 }
 
 public sealed class RestartDayConfirmationMenu : Menu<MenuAction>
@@ -115,6 +143,14 @@ public sealed class RestartDayConfirmationMenu : Menu<MenuAction>
 
     public override void Setup(int _)
     {
+        if (GameInfo.IsPreparationTime)
+        {
+            AddLabel("Restart Day");
+            AddInfo("The option is ready, but the current day has not started yet. Start the day before restarting it.");
+            AddButton("Back", _ => RequestPreviousMenu(), 0, 1f, 0.2f);
+            return;
+        }
+
         AddLabel("Restart the current day?");
         AddInfo("The restaurant returns to preparation and all progress made during the current day is discarded.");
         AddButton("Restart Day", _ =>

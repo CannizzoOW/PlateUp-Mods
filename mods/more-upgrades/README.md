@@ -7,9 +7,9 @@ The original binary is used only as a behavioural reference. This rebuild uses
 the current KitchenLib and PreferenceSystem APIs and preserves the original
 upgrade-cycle options.
 
-Version 2.1.0 replaces the ambiguous option-only menu with labelled appliance
-paths and short explanations. Each setting now states which appliances it
-changes and the exact order used by cycle mode.
+Version 2.2.0 replaces ambiguous `On`, `Off`, and `Cycle upgrades` states with
+explicit actions. Every setting names the affected appliances and explains the
+exact order used by cycle mode.
 
 ## Build
 
@@ -23,5 +23,6 @@ dotnet build -c Release
 ## Install
 
 Subscribe to KitchenLib and PreferenceSystem, then put the resulting
-`MoreUpgrades.dll` in a local PlateUp mod directory. Do not load it at the same
-time as Workshop item `2925086477` because both use the same mod ID.
+`MoreUpgrades.dll` in a local PlateUp mod directory. Unsubscribe from deprecated
+Workshop item `2925086477`; loading both copies creates duplicate preference
+menus because both use the same mod ID.

@@ -20,37 +20,42 @@ public sealed class Main : BaseMod
     private const string CycleAccessories = "CycleAccessories";
 
     private static readonly bool[] BoolValues = { false, true };
-    private static readonly string[] BoolNames = { "Disabled", "Enabled" };
+    private static readonly string[] BoolNames = { "Keep vanilla path", "Enable two-way cycle" };
     private static readonly int[] UpgradeModes = { 0, 1, 2 };
-    private static readonly string[] UpgradeModeNames = { "Vanilla paths only", "Random between all", "Cycle in listed order" };
+    private static readonly string[] UpgradeModeNames =
+    {
+        "Keep vanilla paths",
+        "Research any listed upgrade",
+        "Cycle through listed upgrades"
+    };
 
     private readonly PreferenceSystemManager _preferences;
 
     public Main()
-        : base(ModId, "More Upgrades", "Belkorin / compatibility rebuild", "2.1.0", ">=1.5.0", Assembly.GetExecutingAssembly())
+        : base(ModId, "More Upgrades", "Belkorin / compatibility rebuild", "2.2.0", ">=1.5.0", Assembly.GetExecutingAssembly())
     {
         _preferences = new PreferenceSystemManager(ModId, "More Upgrades")
-            .AddLabel("Vanilla-style cycles")
-            .AddLabel("Safety Hob <-> Danger Hob")
+            .AddLabel("Vanilla appliance cycles")
+            .AddLabel("Hobs: Safety Hob <-> Danger Hob")
             .AddOption(CycleHobs, true, BoolValues, BoolNames)
-            .AddInfo("Allows either upgraded hob to research into the other.")
-            .AddLabel("Freezer <-> Workstation")
+            .AddInfo("Enabled: either upgraded hob researches into the other. Disabled: keeps the vanilla research paths.")
+            .AddLabel("Counters: Freezer <-> Workstation")
             .AddOption(CycleCounters, false, BoolValues, BoolNames)
-            .AddInfo("Allows the two Counter upgrades to research into each other.")
-            .AddLabel("Dining Table upgrade mode")
+            .AddInfo("Enabled: Freezer and Workstation research into each other. Disabled: keeps the vanilla Counter paths.")
+            .AddLabel("Tables: Bar, Metal, Simple Cloth, Fancy Cloth")
             .AddOption(CycleTables, 0, UpgradeModes, UpgradeModeNames)
             .AddInfo("Cycle order: Bar Table -> Metal Table -> Simple Cloth Table -> Fancy Cloth Table -> Bar Table.")
-            .AddLabel("Additional cycles")
-            .AddLabel("Robot Buffer -> Fast Mop -> Lasting Mop")
+            .AddLabel("Additional appliance cycles")
+            .AddLabel("Cleaning: Robot Buffer -> Fast Mop -> Lasting Mop")
             .AddOption(CycleMops, false, BoolValues, BoolNames)
-            .AddInfo("Adds the missing reverse research links between mop upgrades.")
-            .AddLabel("Combiner <-> Portioner")
+            .AddInfo("Enabled: adds the missing research links in the listed cleaning-appliance cycle.")
+            .AddLabel("Automation: Combiner <-> Portioner")
             .AddOption(CycleCombiner, false, BoolValues, BoolNames)
-            .AddInfo("Allows a Combiner and Portioner to research into each other.")
-            .AddLabel("Footwear upgrade mode")
+            .AddInfo("Enabled: Combiner and Portioner research into each other. Disabled: keeps their vanilla paths.")
+            .AddLabel("Footwear: Work Boots, Trainers, Wellies")
             .AddOption(CycleShoes, 0, UpgradeModes, UpgradeModeNames)
             .AddInfo("Cycle order: Work Boots -> Trainers -> Wellies -> Work Boots.")
-            .AddLabel("Player tool upgrade mode")
+            .AddLabel("Tools: Rolling Pin, Sharp Knife, Scrubbing Brush")
             .AddOption(CycleAccessories, 0, UpgradeModes, UpgradeModeNames)
             .AddInfo("Cycle order: Rolling Pin -> Sharp Knife -> Scrubbing Brush -> Rolling Pin.")
             .AddInfo("Changes take effect after restarting PlateUp.");
