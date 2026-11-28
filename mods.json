@@ -48,13 +48,13 @@
     {
       "id": "more-upgrades",
       "name": "More Upgrades",
-      "version": "2.4.0",
+      "version": "2.5.0",
       "description": "Adds configurable upgrade cycles and additional appliance upgrade paths.",
-      "changelog": "Restores one clear blue appliance heading per group while keeping the menu compact and preventing duplicate entries.",
+      "changelog": "Splits the seven labelled appliance groups across two balanced PreferenceSystem pages so every control remains visible.",
       "folder": "MoreUpgrades",
       "fileName": "MoreUpgrades.dll",
       "downloadUrl": "https://raw.githubusercontent.com/CannizzoOW/PlateUp-Mods/main/mods/more-upgrades/dist/MoreUpgrades.dll",
-      "sha256": "30eec6b3e0081383684013a13c5f95836d6f497be4d77a00c008953d6244e7e9",
+      "sha256": "9ccc7eef8f574a7c0fd0ee28857d21d0c3f0ecbd3ffbb6aa49a5341008d75eec",
       "workshopDependencies": [
         "2898033283",
         "2898069883",
