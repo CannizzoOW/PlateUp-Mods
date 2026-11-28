@@ -418,21 +418,34 @@ internal sealed class MainForm : Form
     private async Task InstallSelectedAsync()
     {
         if (!CanModify() || manifest == null) return;
-        var selected = modList.CheckedItems.Cast<ModDefinition>().ToList();
-        if (selected.Count == 0) return;
+        var selectedIds = modList.CheckedItems.Cast<ModDefinition>()
+            .Select(mod => mod.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (selectedIds.Count == 0) return;
+
         SetBusy(true);
         try
         {
+            // A launcher can remain open while a new mod build is published. Always
+            // refresh here so an old in-memory checksum is never compared with a
+            // newer DLL from the moving GitHub main branch.
+            Log("Refreshing the mod catalog before downloading...");
+            await LoadManifestAsync(true);
+            if (manifest == null)
+                throw new InvalidDataException("Could not refresh the mod catalog. No files were changed.");
+
+            var selected = manifest.Mods.Where(mod => selectedIds.Contains(mod.Id)).ToList();
+            if (selected.Count != selectedIds.Count)
+                throw new InvalidDataException("The refreshed mod catalog no longer contains every selected mod.");
+
+            SetBusy(true);
             Directory.CreateDirectory(modsPath!);
             foreach (ModDefinition mod in selected)
             {
                 Log($"Downloading {mod.Name} {mod.Version}...");
-                byte[] bytes = await Http.GetByteArrayAsync(mod.DownloadUrl + "?sha=" + mod.Sha256);
+                byte[] bytes = await DownloadVerifiedModAsync(mod);
                 if (bytes.Length == 0 || bytes.Length > 50 * 1024 * 1024)
                     throw new InvalidDataException($"Unexpected file size for {mod.Name}.");
-                string hash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
-                if (!string.Equals(hash, mod.Sha256, StringComparison.OrdinalIgnoreCase))
-                    throw new InvalidDataException($"SHA-256 verification failed for {mod.Name}.");
                 string folder = SafeChild(modsPath!, mod.Folder);
                 Directory.CreateDirectory(folder);
                 string destination = SafeChild(folder, mod.FileName);
@@ -454,6 +467,29 @@ internal sealed class MainForm : Form
         catch (UnauthorizedAccessException) { ShowError("Windows denied access. Close PlateUp and run as administrator."); }
         catch (Exception ex) { ShowError(ex.Message); }
         finally { SetBusy(false); UpdateButtons(); }
+    }
+
+    private async Task<byte[]> DownloadVerifiedModAsync(ModDefinition mod)
+    {
+        string? lastHash = null;
+        for (int attempt = 1; attempt <= 2; attempt++)
+        {
+            string separator = mod.DownloadUrl.Contains('?') ? "&" : "?";
+            string url = mod.DownloadUrl + separator + "sha=" + mod.Sha256 + "&request=" + Guid.NewGuid().ToString("N");
+            byte[] bytes = await Http.GetByteArrayAsync(url);
+            if (bytes.Length == 0 || bytes.Length > 50 * 1024 * 1024)
+                throw new InvalidDataException($"Unexpected file size for {mod.Name}.");
+
+            lastHash = Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
+            if (string.Equals(lastHash, mod.Sha256, StringComparison.OrdinalIgnoreCase))
+                return bytes;
+
+            if (attempt == 1)
+                Log($"Checksum changed while downloading {mod.Name}; refreshing once and retrying...");
+        }
+
+        throw new InvalidDataException(
+            $"SHA-256 verification failed for {mod.Name}. Expected {mod.Sha256}, received {lastHash ?? "no file"}.");
     }
 
     private void RemoveSelected()
