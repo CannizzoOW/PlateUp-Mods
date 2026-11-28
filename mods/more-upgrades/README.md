@@ -7,9 +7,11 @@ The original binary is used only as a behavioural reference. This rebuild uses
 the current KitchenLib and PreferenceSystem APIs and preserves the original
 upgrade-cycle options.
 
-Version 2.2.0 replaces ambiguous `On`, `Off`, and `Cycle upgrades` states with
-explicit actions. Every setting names the affected appliances and explains the
-exact order used by cycle mode.
+Version 2.3.0 uses one compact option and one grey explanation per upgrade
+group. Ambiguous `On`, `Off`, and `Cycle upgrades` states have explicit actions,
+while the explanations name the appliances and cycle order without redundant
+blue headings. The Preference System manager is also registered only once, so
+More Upgrades has a single entry in the mod menu.
 
 ## Build
 

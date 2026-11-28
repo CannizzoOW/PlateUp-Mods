@@ -29,33 +29,29 @@ public sealed class Main : BaseMod
         "Cycle through listed upgrades"
     };
 
-    private readonly PreferenceSystemManager _preferences;
+    private static PreferenceSystemManager _preferences;
 
     public Main()
-        : base(ModId, "More Upgrades", "Belkorin / compatibility rebuild", "2.2.0", ">=1.5.0", Assembly.GetExecutingAssembly())
+        : base(ModId, "More Upgrades", "Belkorin / compatibility rebuild", "2.3.0", ">=1.5.0", Assembly.GetExecutingAssembly())
     {
+        // PlateUp can construct a BaseMod again while injecting systems. Keep one
+        // preference manager so its menu callbacks are not registered twice.
+        if (_preferences != null)
+            return;
+
         _preferences = new PreferenceSystemManager(ModId, "More Upgrades")
-            .AddLabel("Vanilla appliance cycles")
-            .AddLabel("Hobs: Safety Hob <-> Danger Hob")
             .AddOption(CycleHobs, true, BoolValues, BoolNames)
-            .AddInfo("Enabled: either upgraded hob researches into the other. Disabled: keeps the vanilla research paths.")
-            .AddLabel("Counters: Freezer <-> Workstation")
+            .AddInfo("Safety Hob and Danger Hob research into each other. The other setting keeps their vanilla paths.")
             .AddOption(CycleCounters, false, BoolValues, BoolNames)
-            .AddInfo("Enabled: Freezer and Workstation research into each other. Disabled: keeps the vanilla Counter paths.")
-            .AddLabel("Tables: Bar, Metal, Simple Cloth, Fancy Cloth")
+            .AddInfo("Freezer and Workstation research into each other. The other setting keeps their vanilla Counter paths.")
             .AddOption(CycleTables, 0, UpgradeModes, UpgradeModeNames)
             .AddInfo("Cycle order: Bar Table -> Metal Table -> Simple Cloth Table -> Fancy Cloth Table -> Bar Table.")
-            .AddLabel("Additional appliance cycles")
-            .AddLabel("Cleaning: Robot Buffer -> Fast Mop -> Lasting Mop")
             .AddOption(CycleMops, false, BoolValues, BoolNames)
-            .AddInfo("Enabled: adds the missing research links in the listed cleaning-appliance cycle.")
-            .AddLabel("Automation: Combiner <-> Portioner")
+            .AddInfo("Adds the missing research links: Robot Buffer -> Fast Mop -> Lasting Mop.")
             .AddOption(CycleCombiner, false, BoolValues, BoolNames)
-            .AddInfo("Enabled: Combiner and Portioner research into each other. Disabled: keeps their vanilla paths.")
-            .AddLabel("Footwear: Work Boots, Trainers, Wellies")
+            .AddInfo("Combiner and Portioner research into each other. The other setting keeps their vanilla paths.")
             .AddOption(CycleShoes, 0, UpgradeModes, UpgradeModeNames)
             .AddInfo("Cycle order: Work Boots -> Trainers -> Wellies -> Work Boots.")
-            .AddLabel("Tools: Rolling Pin, Sharp Knife, Scrubbing Brush")
             .AddOption(CycleAccessories, 0, UpgradeModes, UpgradeModeNames)
             .AddInfo("Cycle order: Rolling Pin -> Sharp Knife -> Scrubbing Brush -> Rolling Pin.")
             .AddInfo("Changes take effect after restarting PlateUp.");

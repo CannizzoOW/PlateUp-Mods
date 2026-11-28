@@ -17,7 +17,7 @@ public sealed class Main : BaseMod
         ModId,
         "Restart Day - Soft Opening",
         "Cannizzo",
-        "1.1.0",
+        "1.2.0",
         ">=1.5.0",
         Assembly.GetExecutingAssembly())
     {
@@ -67,8 +67,16 @@ internal static class AddRestartButtonPatch
 {
     private static void Postfix(MainMenu __instance)
     {
-        if (GameInfo.CurrentScene != SceneType.Kitchen || (int)Session.NetworkedPlayState == 3)
+        if (GameInfo.CurrentScene != SceneType.Kitchen || GameInfo.IsPreparationTime ||
+            (int)Session.NetworkedPlayState == 3)
             return;
+
+        int continueIndex = __instance.ModuleList.Modules.Count - 1;
+        if (continueIndex < 0)
+            return;
+
+        var continueModule = __instance.ModuleList.Modules[continueIndex];
+        Vector2 continuePosition = continueModule.Position;
 
         MethodInfo addSubmenu = __instance.GetType().GetMethod(
             "AddSubmenuButton",
@@ -83,6 +91,17 @@ internal static class AddRestartButtonPatch
         }
 
         addSubmenu.Invoke(__instance, new object[] { "Restart Day", typeof(RestartDayConfirmationMenu), false });
+
+        int restartIndex = __instance.ModuleList.Modules.Count - 1;
+        if (restartIndex > continueIndex)
+        {
+            var restartModule = __instance.ModuleList.Modules[restartIndex];
+            Vector2 restartPosition = restartModule.Position;
+            restartModule.Position = continuePosition;
+            continueModule.Position = restartPosition;
+            __instance.ModuleList.Modules.RemoveAt(restartIndex);
+            __instance.ModuleList.Modules.Insert(continueIndex, restartModule);
+        }
         __instance.ModuleList.RefreshFocus();
     }
 }
@@ -143,14 +162,6 @@ public sealed class RestartDayConfirmationMenu : Menu<MenuAction>
 
     public override void Setup(int _)
     {
-        if (GameInfo.IsPreparationTime)
-        {
-            AddLabel("Restart Day");
-            AddInfo("The option is ready, but the current day has not started yet. Start the day before restarting it.");
-            AddButton("Back", _ => RequestPreviousMenu(), 0, 1f, 0.2f);
-            return;
-        }
-
         AddLabel("Restart the current day?");
         AddInfo("The restaurant returns to preparation and all progress made during the current day is discarded.");
         AddButton("Restart Day", _ =>
