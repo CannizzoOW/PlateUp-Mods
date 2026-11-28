@@ -64,13 +64,13 @@
     {
       "id": "restart-day-soft-opening",
       "name": "Restart Day - Soft Opening",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "description": "Adds a safe restart-day workflow for Soft Opening runs.",
-      "changelog": "Shows Restart Day only during an active day and positions it directly above Continue.",
+      "changelog": "Uses PlateUp's clean restart event with no prompts and inserts Restart Day directly before Continue.",
       "folder": "CannizzoRestartDay",
       "fileName": "CannizzoRestartDay.dll",
       "downloadUrl": "https://raw.githubusercontent.com/CannizzoOW/PlateUp-Mods/main/mods/restart-day-soft-opening/dist/CannizzoRestartDay.dll",
-      "sha256": "e4ae300f32bdaf12fed5e5f07ae4817138e17e93ed82bc705e24794d258b01d6",
+      "sha256": "0b1d81471400dae60017936706dc0bc3956f195cf58fccf1afe820e3902a7269",
       "workshopDependencies": [
         "2898033283",
         "2898069883"
