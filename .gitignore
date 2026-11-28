@@ -5,3 +5,15 @@
 .vs/
 .idea/
 .vscode/
+
+# Local verification and downloaded comparison artifacts
+/.verify-*
+/.remote-*
+
+# Local ModPatcher previews, publish outputs, and release staging folders
+/patcher/launcher-preview.html
+/patcher/publish-*/
+/patcher/release-*/
+
+# WebView2 creates a browser profile next to locally launched executables
+**/*.exe.WebView2/
