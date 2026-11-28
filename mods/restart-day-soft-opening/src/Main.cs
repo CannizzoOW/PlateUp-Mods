@@ -4,8 +4,10 @@ using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
 using Kitchen;
+using KitchenData;
 using KitchenLib;
 using KitchenMods;
+using PreferenceSystem;
 using UnityEngine;
 
 namespace KitchenCannizzoRestartDay;
@@ -18,15 +20,45 @@ public sealed class Main : BaseMod
         ModId,
         "Restart Day - Soft Opening",
         "Cannizzo",
-        "1.3.0",
+        "1.4.0",
         ">=1.5.0",
         Assembly.GetExecutingAssembly())
     {
+        RestartDayPreferences.Initialise();
     }
 
     protected override void OnPostActivate(Mod mod)
     {
-        Debug.Log("[Restart Day - Soft Opening] Loaded. Hosts can restart an active day from the pause menu.");
+        Debug.Log("[Restart Day - Soft Opening] Loaded. Hosts can restart an active day from the pause menu; the optional game-over offer is controlled in Mod Preferences.");
+    }
+}
+
+internal static class RestartDayPreferences
+{
+    private const string OfferOnGameOver = "OfferRestartOnGameOver";
+    private static readonly bool[] ToggleValues = { false, true };
+    private static readonly string[] ToggleNames = { "Disabled", "Enabled" };
+    private static PreferenceSystemManager preferences;
+
+    internal static void Initialise()
+    {
+        if (preferences != null)
+            return;
+
+        preferences = new PreferenceSystemManager(Main.ModId, "Restart Day - Soft Opening")
+            .AddLabel("Game-over restart offer")
+            .AddOption(OfferOnGameOver, false, ToggleValues, ToggleNames)
+            .AddInfo("Enabled: after a failed run, asks whether to restart the current day. Works on every day and applies immediately.");
+
+        preferences.RegisterMenu(PreferenceSystemManager.MenuType.MainMenu);
+        preferences.RegisterMenu(PreferenceSystemManager.MenuType.PauseMenu);
+    }
+
+    internal static bool IsGameOverOfferEnabled()
+    {
+        return preferences != null &&
+               preferences.TryGet(OfferOnGameOver, out bool enabled) &&
+               enabled;
     }
 }
 
@@ -101,10 +133,83 @@ internal static class AddRestartButtonPatch
         addButton.Invoke(menu, new object[]
         {
             "Restart Day",
-            new Action<int>(_ => RestartDayController.TryRestart()),
+            new Action<int>(_ => RestartAndCloseMenu(menu)),
             0,
             1f,
             0.2f
         });
+    }
+
+    private static void RestartAndCloseMenu(MainMenu menu)
+    {
+        if (!RestartDayController.TryRestart())
+            return;
+
+        MethodInfo requestAction = AccessTools.Method(
+            menu.GetType(),
+            "RequestAction",
+            new[] { typeof(MenuAction) });
+        if (requestAction == null)
+        {
+            Debug.LogWarning("[Restart Day - Soft Opening] Restart was requested, but the pause menu could not be closed automatically.");
+            return;
+        }
+
+        requestAction.Invoke(menu, new object[]
+        {
+            new MenuAction(PauseMenuAction.CloseMenu)
+        });
+    }
+}
+
+[HarmonyPatch(typeof(CheckGameOverFromLife), "RescuedByDay")]
+internal static class OptionalGameOverRestartPatch
+{
+    private static bool Prefix(ref bool __result)
+    {
+        if (!RestartDayPreferences.IsGameOverOfferEnabled())
+        {
+            Debug.Log("[Restart Day - Soft Opening] Game-over restart offer is disabled; continuing to the normal game-over flow.");
+            __result = false;
+            return false;
+        }
+
+        UseShortRestartText();
+        Debug.Log("[Restart Day - Soft Opening] Game-over restart offer enabled; offering a clean restart of the current day.");
+        return true;
+    }
+
+    private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+    {
+        var list = new List<CodeInstruction>(instructions);
+        bool replacedLimit = false;
+
+        for (int i = 0; i < list.Count - 1; i++)
+        {
+            if (list[i].LoadsConstant(3) &&
+                (list[i + 1].opcode == OpCodes.Bgt || list[i + 1].opcode == OpCodes.Bgt_S))
+            {
+                list[i].opcode = OpCodes.Ldc_I4;
+                list[i].operand = int.MaxValue;
+                replacedLimit = true;
+                break;
+            }
+        }
+
+        if (!replacedLimit)
+            Debug.LogError("[Restart Day - Soft Opening] Could not remove PlateUp's day-3 limit from the optional game-over restart offer.");
+
+        return list;
+    }
+
+    private static void UseShortRestartText()
+    {
+        PopupTextLocalisation localisation = GameData.Main?.GlobalLocalisation?.PopupTextLocalisation;
+        if (localisation?.Text == null ||
+            !localisation.Text.TryGetValue(PopupType.RestartRestaurantAfterFailure, out PopupDetails details))
+            return;
+
+        details.Description = "Restart the current day?";
+        localisation.Text[PopupType.RestartRestaurantAfterFailure] = details;
     }
 }

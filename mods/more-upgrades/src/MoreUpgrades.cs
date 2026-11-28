@@ -32,7 +32,7 @@ public sealed class Main : BaseMod
     private static PreferenceSystemManager _preferences;
 
     public Main()
-        : base(ModId, "More Upgrades", "Belkorin / compatibility rebuild", "2.3.0", ">=1.5.0", Assembly.GetExecutingAssembly())
+        : base(ModId, "More Upgrades", "Belkorin / compatibility rebuild", "2.4.0", ">=1.5.0", Assembly.GetExecutingAssembly())
     {
         // PlateUp can construct a BaseMod again while injecting systems. Keep one
         // preference manager so its menu callbacks are not registered twice.
@@ -40,18 +40,25 @@ public sealed class Main : BaseMod
             return;
 
         _preferences = new PreferenceSystemManager(ModId, "More Upgrades")
+            .AddLabel("Hobs: Safety Hob <-> Danger Hob")
             .AddOption(CycleHobs, true, BoolValues, BoolNames)
             .AddInfo("Safety Hob and Danger Hob research into each other. The other setting keeps their vanilla paths.")
+            .AddLabel("Counters: Freezer <-> Workstation")
             .AddOption(CycleCounters, false, BoolValues, BoolNames)
             .AddInfo("Freezer and Workstation research into each other. The other setting keeps their vanilla Counter paths.")
+            .AddLabel("Tables: Bar, Metal, Simple Cloth, Fancy Cloth")
             .AddOption(CycleTables, 0, UpgradeModes, UpgradeModeNames)
             .AddInfo("Cycle order: Bar Table -> Metal Table -> Simple Cloth Table -> Fancy Cloth Table -> Bar Table.")
+            .AddLabel("Cleaning: Robot Buffer, Fast Mop, Lasting Mop")
             .AddOption(CycleMops, false, BoolValues, BoolNames)
             .AddInfo("Adds the missing research links: Robot Buffer -> Fast Mop -> Lasting Mop.")
+            .AddLabel("Automation: Combiner <-> Portioner")
             .AddOption(CycleCombiner, false, BoolValues, BoolNames)
             .AddInfo("Combiner and Portioner research into each other. The other setting keeps their vanilla paths.")
+            .AddLabel("Footwear: Work Boots, Trainers, Wellies")
             .AddOption(CycleShoes, 0, UpgradeModes, UpgradeModeNames)
             .AddInfo("Cycle order: Work Boots -> Trainers -> Wellies -> Work Boots.")
+            .AddLabel("Tools: Rolling Pin, Sharp Knife, Scrubbing Brush")
             .AddOption(CycleAccessories, 0, UpgradeModes, UpgradeModeNames)
             .AddInfo("Cycle order: Rolling Pin -> Sharp Knife -> Scrubbing Brush -> Rolling Pin.")
             .AddInfo("Changes take effect after restarting PlateUp.");

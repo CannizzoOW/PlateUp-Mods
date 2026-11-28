@@ -48,13 +48,13 @@
     {
       "id": "more-upgrades",
       "name": "More Upgrades",
-      "version": "2.3.0",
+      "version": "2.4.0",
       "description": "Adds configurable upgrade cycles and additional appliance upgrade paths.",
-      "changelog": "Removes redundant blue headings, keeps one concise grey explanation per option, and prevents a duplicate menu entry.",
+      "changelog": "Restores one clear blue appliance heading per group while keeping the menu compact and preventing duplicate entries.",
       "folder": "MoreUpgrades",
       "fileName": "MoreUpgrades.dll",
       "downloadUrl": "https://raw.githubusercontent.com/CannizzoOW/PlateUp-Mods/main/mods/more-upgrades/dist/MoreUpgrades.dll",
-      "sha256": "5a54db15296fc0c6c5e352423c88e29e6ca4675a992ad394955a66e102a19303",
+      "sha256": "30eec6b3e0081383684013a13c5f95836d6f497be4d77a00c008953d6244e7e9",
       "workshopDependencies": [
         "2898033283",
         "2898069883",
@@ -64,16 +64,17 @@
     {
       "id": "restart-day-soft-opening",
       "name": "Restart Day - Soft Opening",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "description": "Adds a safe restart-day workflow for Soft Opening runs.",
-      "changelog": "Uses PlateUp's clean restart event with no prompts and inserts Restart Day directly before Continue.",
+      "changelog": "Adds a default-off game-over restart preference for any day, shortens the offer text, and closes the pause menu after a manual restart.",
       "folder": "CannizzoRestartDay",
       "fileName": "CannizzoRestartDay.dll",
       "downloadUrl": "https://raw.githubusercontent.com/CannizzoOW/PlateUp-Mods/main/mods/restart-day-soft-opening/dist/CannizzoRestartDay.dll",
-      "sha256": "0b1d81471400dae60017936706dc0bc3956f195cf58fccf1afe820e3902a7269",
+      "sha256": "76a97d886fc7393a9a149b14260721f05e264e07f98f5e7d8a7ba77dade793fe",
       "workshopDependencies": [
         "2898033283",
-        "2898069883"
+        "2898069883",
+        "2949018507"
       ]
     }
   ]
