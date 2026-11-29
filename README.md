@@ -30,7 +30,7 @@ Required Workshop items: HarmonyX, KitchenLib, and PreferenceSystem.
 
 A local Streamer.bot bridge for triggering controlled PlateUp effects without adding visual clutter to the game. The public HTTP API, request queue, validation, and event logging are written in JavaScript; a small C# adapter applies approved effects on PlateUp's main thread.
 
-The pilot listens only on `127.0.0.1`, starts and stops with PlateUp, and is structured so the same effect IDs can later be reused by a Crowd Control game pack. Node.js 18 or newer is required for the pilot build.
+The pilot listens only on `127.0.0.1`, starts and stops with PlateUp, and provides both HTTP triggers and a live WebSocket stream for overlays. It is structured so the same effect IDs can later be reused by a Crowd Control game pack. Node.js 18 or newer is required for the pilot build.
 
 ## Installer integration
 

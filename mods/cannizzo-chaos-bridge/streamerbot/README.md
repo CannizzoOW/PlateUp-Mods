@@ -52,3 +52,26 @@ http://127.0.0.1:43384/stop-all
 
 All endpoints are bound to localhost and cannot be called directly from a
 remote viewer or another computer on the network.
+
+## WebSocket stream
+
+An overlay or a persistent Streamer.bot WebSocket client can connect to:
+
+```text
+ws://127.0.0.1:43384/ws
+```
+
+It receives `hello`, `state`, `effect-queued`, and `effect-result` messages.
+It can also send commands directly:
+
+```json
+{"type":"trigger","effect":"drain_patience","viewer":"ViewerName","quantity":1}
+```
+
+```json
+{"type":"stop","effect":"slow_players","viewer":"ViewerName"}
+```
+
+```json
+{"type":"stop-all","viewer":"Broadcaster"}
+```

@@ -9,7 +9,7 @@ public sealed class Main : BaseMod
 {
     internal const string ModId = "cannizzo.chaos.bridge";
     internal new const string ModName = "Cannizzo Chaos Bridge";
-    internal new const string ModVersion = "0.1.0";
+    internal new const string ModVersion = "0.2.0";
 
     public Main() : base(
         ModId,

@@ -21,6 +21,7 @@ or newer must be installed for the pilot build.
 - `GET|POST /stop/{effect}` - stop a timed effect
 - `POST /effects/{effect}/stop` - structured stop request
 - `GET|POST /stop-all` - stop all timed effects
+- `WS /ws` - live state, queue, and effect-result stream
 
 GET example:
 
@@ -61,6 +62,23 @@ The built-in **Fetch URL** sub-action can call the GET trigger route. Enable
 `%chaos.message%` when the result variable is named `chaos`.
 
 For POST requests, use Streamer.bot's cURL utility or a C# sub-action.
+
+## WebSocket
+
+Connect an overlay or automation client to:
+
+```text
+ws://127.0.0.1:43384/ws
+```
+
+The server immediately sends `hello` and `state` messages, then broadcasts
+changed game state, `effect-queued`, and `effect-result` events. Clients can
+send JSON messages with the types `ping`, `state`, `trigger`, `stop`, and
+`stop-all`. For example:
+
+```json
+{"type":"trigger","effect":"slow_players","viewer":"ViewerName","duration":15}
+```
 
 ## Logs
 

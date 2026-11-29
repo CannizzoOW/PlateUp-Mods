@@ -5,7 +5,7 @@ const net = require('node:net');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { randomUUID } = require('node:crypto');
+const { createHash, randomUUID } = require('node:crypto');
 
 const HOST = '127.0.0.1';
 const HTTP_PORT = numberFromEnv('CANNIZZO_CHAOS_HTTP_PORT', 43384);
@@ -14,6 +14,7 @@ const PARENT_PID = numberFromEnv('CANNIZZO_CHAOS_PARENT_PID', 0);
 const MAX_BODY_BYTES = 32 * 1024;
 const MAX_PENDING_EFFECTS = 64;
 const ADAPTER_TIMEOUT_MS = 5000;
+const WEBSOCKET_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11';
 
 const effects = Object.freeze([
   { id: 'add_money', name: 'Add Money', category: 'Money', description: 'Adds 10 coins per quantity.', supportsQuantity: true },
@@ -29,6 +30,8 @@ const logDirectory = path.join(process.env.LOCALAPPDATA || os.homedir(), 'Canniz
 const eventLog = path.join(logDirectory, 'bridge-events.jsonl');
 let effectQueue = Promise.resolve();
 let pendingEffects = 0;
+const websocketClients = new Set();
+let lastBroadcastState = '';
 
 fs.mkdirSync(logDirectory, { recursive: true });
 
@@ -50,7 +53,7 @@ const server = http.createServer(async (request, response) => {
       sendJson(response, 200, {
         status: 'ok',
         service: 'Cannizzo Chaos Bridge',
-        version: '0.1.0',
+        version: '0.2.0',
         runtime: `Node.js ${process.version}`,
         gameConnected: state.status !== 'offline',
         gameState: state.gameState || 'unknown',
@@ -112,6 +115,60 @@ server.listen(HTTP_PORT, HOST, () => {
   logEvent('bridge-started', { httpPort: HTTP_PORT, adapterPort: ADAPTER_PORT, parentPid: PARENT_PID });
 });
 
+server.on('upgrade', (request, socket, head) => {
+  let route;
+  try {
+    route = new URL(request.url, `http://${HOST}:${HTTP_PORT}`).pathname;
+  } catch {
+    rejectUpgrade(socket, 400, 'Bad Request');
+    return;
+  }
+
+  if (route !== '/ws') {
+    rejectUpgrade(socket, 404, 'Not Found');
+    return;
+  }
+
+  const key = request.headers['sec-websocket-key'];
+  const version = request.headers['sec-websocket-version'];
+  const upgrade = String(request.headers.upgrade || '').toLowerCase();
+  if (!key || version !== '13' || upgrade !== 'websocket') {
+    rejectUpgrade(socket, 400, 'Bad Request');
+    return;
+  }
+
+  const accept = createHash('sha1').update(`${key}${WEBSOCKET_GUID}`).digest('base64');
+  socket.write([
+    'HTTP/1.1 101 Switching Protocols',
+    'Upgrade: websocket',
+    'Connection: Upgrade',
+    `Sec-WebSocket-Accept: ${accept}`,
+    '',
+    ''
+  ].join('\r\n'));
+
+  const client = {
+    id: randomUUID(),
+    socket,
+    buffer: head && head.length ? Buffer.from(head) : Buffer.alloc(0)
+  };
+  websocketClients.add(client);
+  socket.setNoDelay(true);
+  socket.on('data', (chunk) => receiveWebSocketData(client, chunk));
+  socket.on('close', () => websocketClients.delete(client));
+  socket.on('error', () => websocketClients.delete(client));
+
+  sendWebSocket(client, {
+    type: 'hello',
+    service: 'Cannizzo Chaos Bridge',
+    version: '0.2.0',
+    clientId: client.id,
+    effects
+  });
+  void sendCurrentState(client);
+  if (client.buffer.length) receiveWebSocketData(client, Buffer.alloc(0));
+});
+
 server.on('error', (error) => {
   console.error(`HTTP server error: ${error.message}`);
   logEvent('bridge-error', { error: error.message, code: error.code });
@@ -130,6 +187,16 @@ if (PARENT_PID > 0) {
   }, 2000);
   parentMonitor.unref();
 }
+
+const stateBroadcastTimer = setInterval(async () => {
+  if (!websocketClients.size) return;
+  const state = await tryAdapterState();
+  const serialized = JSON.stringify(state);
+  if (serialized === lastBroadcastState) return;
+  lastBroadcastState = serialized;
+  broadcastWebSocket({ type: 'state', ...state });
+}, 1000);
+stateBroadcastTimer.unref();
 
 async function triggerEffect(effectId, payload) {
   const effect = effectById.get(effectId);
@@ -153,6 +220,13 @@ function enqueueEffect(command) {
   }
 
   pendingEffects += 1;
+  broadcastWebSocket({
+    type: 'effect-queued',
+    requestId: command.requestId,
+    effect: command.effect || null,
+    viewer: command.viewer || 'anonymous',
+    pendingEffects
+  });
   const run = effectQueue.then(() => callAdapter(command));
   effectQueue = run.catch(() => undefined);
 
@@ -160,16 +234,184 @@ function enqueueEffect(command) {
     .then((result) => {
       logEvent('effect-result', { command, result });
       console.log(`${String(result.status).toUpperCase()} effect=${command.effect || 'all'} viewer=${command.viewer || 'anonymous'} message=${result.message}`);
+      broadcastWebSocket({ type: 'effect-result', ...result });
       return result;
     })
     .catch((error) => {
       const result = { status: 'retry', message: 'PlateUp is not connected to the JavaScript bridge.', error: error.message };
       logEvent('effect-result', { command, result });
+      broadcastWebSocket({
+        type: 'effect-result',
+        requestId: command.requestId,
+        effect: command.effect || null,
+        viewer: command.viewer || 'anonymous',
+        ...result
+      });
       return result;
     })
     .finally(() => {
       pendingEffects -= 1;
     });
+}
+
+async function handleWebSocketMessage(client, payload) {
+  let message;
+  try {
+    message = JSON.parse(payload.toString('utf8'));
+  } catch {
+    sendWebSocket(client, { type: 'error', status: 'failed', message: 'WebSocket messages must be valid JSON.' });
+    return;
+  }
+
+  try {
+    switch (message.type) {
+      case 'ping':
+        sendWebSocket(client, { type: 'pong', timestampUtc: new Date().toISOString() });
+        break;
+      case 'state':
+        await sendCurrentState(client);
+        break;
+      case 'trigger':
+        await triggerEffect(String(message.effect || ''), message);
+        break;
+      case 'stop':
+        await enqueueEffect({
+          type: 'stop',
+          effect: cleanText(message.effect, '', 128),
+          requestId: cleanText(message.requestId, randomUUID(), 128),
+          viewer: cleanText(message.viewer, 'anonymous', 128)
+        });
+        break;
+      case 'stop-all':
+        await enqueueEffect({
+          type: 'stop-all',
+          requestId: cleanText(message.requestId, randomUUID(), 128),
+          viewer: cleanText(message.viewer, 'anonymous', 128)
+        });
+        break;
+      default:
+        sendWebSocket(client, { type: 'error', status: 'failed', message: 'Unknown WebSocket message type.' });
+        break;
+    }
+  } catch (error) {
+    sendWebSocket(client, { type: 'error', status: 'failed', message: error.message });
+  }
+}
+
+async function sendCurrentState(client) {
+  const state = await tryAdapterState();
+  sendWebSocket(client, { type: 'state', ...state });
+}
+
+function receiveWebSocketData(client, chunk) {
+  client.buffer = Buffer.concat([client.buffer, chunk]);
+
+  while (client.buffer.length >= 2) {
+    const first = client.buffer[0];
+    const second = client.buffer[1];
+    const isFinal = (first & 0x80) !== 0;
+    const opcode = first & 0x0f;
+    const isMasked = (second & 0x80) !== 0;
+    let length = second & 0x7f;
+    let offset = 2;
+
+    if (length === 126) {
+      if (client.buffer.length < 4) return;
+      length = client.buffer.readUInt16BE(2);
+      offset = 4;
+    } else if (length === 127) {
+      if (client.buffer.length < 10) return;
+      const high = client.buffer.readUInt32BE(2);
+      if (high !== 0) {
+        closeWebSocket(client, 1009, 'Message too large');
+        return;
+      }
+      length = client.buffer.readUInt32BE(6);
+      offset = 10;
+    }
+
+    if (!isMasked) {
+      closeWebSocket(client, 1002, 'Client frames must be masked');
+      return;
+    }
+    if (length > MAX_BODY_BYTES) {
+      closeWebSocket(client, 1009, 'Message too large');
+      return;
+    }
+    if (client.buffer.length < offset + 4 + length) return;
+
+    const mask = client.buffer.subarray(offset, offset + 4);
+    offset += 4;
+    const payload = Buffer.from(client.buffer.subarray(offset, offset + length));
+    client.buffer = client.buffer.subarray(offset + length);
+    for (let index = 0; index < payload.length; index += 1) {
+      payload[index] ^= mask[index % 4];
+    }
+
+    if (!isFinal) {
+      closeWebSocket(client, 1003, 'Fragmented messages are not supported');
+      return;
+    }
+    if (opcode === 0x8) {
+      closeWebSocket(client, 1000, 'Goodbye');
+      return;
+    }
+    if (opcode === 0x9) {
+      sendWebSocketFrame(client.socket, 0xA, payload);
+      continue;
+    }
+    if (opcode === 0xA) continue;
+    if (opcode !== 0x1) {
+      closeWebSocket(client, 1003, 'Only JSON text messages are supported');
+      return;
+    }
+
+    void handleWebSocketMessage(client, payload);
+  }
+}
+
+function sendWebSocket(client, value) {
+  if (!client || client.socket.destroyed) return;
+  sendWebSocketFrame(client.socket, 0x1, Buffer.from(JSON.stringify(value), 'utf8'));
+}
+
+function broadcastWebSocket(value) {
+  for (const client of websocketClients) sendWebSocket(client, value);
+}
+
+function sendWebSocketFrame(socket, opcode, payload) {
+  if (socket.destroyed) return;
+  let header;
+  if (payload.length < 126) {
+    header = Buffer.from([0x80 | opcode, payload.length]);
+  } else if (payload.length <= 0xffff) {
+    header = Buffer.allocUnsafe(4);
+    header[0] = 0x80 | opcode;
+    header[1] = 126;
+    header.writeUInt16BE(payload.length, 2);
+  } else {
+    header = Buffer.allocUnsafe(10);
+    header[0] = 0x80 | opcode;
+    header[1] = 127;
+    header.writeUInt32BE(0, 2);
+    header.writeUInt32BE(payload.length, 6);
+  }
+  socket.write(Buffer.concat([header, payload]));
+}
+
+function closeWebSocket(client, code, reason) {
+  if (!client || client.socket.destroyed) return;
+  const reasonBuffer = Buffer.from(reason || '', 'utf8').subarray(0, 123);
+  const payload = Buffer.allocUnsafe(2 + reasonBuffer.length);
+  payload.writeUInt16BE(code, 0);
+  reasonBuffer.copy(payload, 2);
+  sendWebSocketFrame(client.socket, 0x8, payload);
+  client.socket.end();
+  websocketClients.delete(client);
+}
+
+function rejectUpgrade(socket, statusCode, statusText) {
+  socket.end(`HTTP/1.1 ${statusCode} ${statusText}\r\nConnection: close\r\n\r\n`);
 }
 
 function callAdapter(command) {
