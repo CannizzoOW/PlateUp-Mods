@@ -76,6 +76,22 @@
         "2898069883",
         "2949018507"
       ]
+    },
+    {
+      "id": "chicken-alfredo",
+      "name": "Chicken Alfredo Soup",
+      "version": "0.7.3",
+      "description": "Adds a thick, creamy Chicken Alfredo soup with normal and double-batch cooking routes.",
+      "changelog": "Initial pilot release with two white-sauce methods, four-portion pasta batches, eight-serving double soup batches and direct bowl serving.",
+      "folder": "ChickenAlfredo",
+      "fileName": "ChickenAlfredo.dll",
+      "downloadUrl": "https://raw.githubusercontent.com/CannizzoOW/PlateUp-Mods/main/mods/chicken-alfredo/dist/ChickenAlfredo.dll",
+      "sha256": "c18cdf52d782d4e6584635959317e30bf52a5343b7972e9d71b7c53c6c0c50c0",
+      "workshopDependencies": [
+        "2898033283",
+        "2898069883",
+        "2913877103"
+      ]
     }
   ]
 }
